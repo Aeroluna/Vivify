@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Linq;
 using JetBrains.Annotations;
 using SiraUtil.Affinity;
 using SiraUtil.Logging;
@@ -29,6 +30,7 @@ internal class AddComponentsToCamera : IAffinity
     [AffinityPatch(typeof(MainEffectController), nameof(MainEffectController.LazySetupImageEffectController))]
     private void AddComponents(MainEffectController __instance)
     {
+        RemoveDestroyed();
         GameObject gameObject = __instance.gameObject;
 #if !V1_29_1
         SafeAddComponent<MultipassKeywordController>(gameObject);
@@ -75,6 +77,20 @@ internal class AddComponentsToCamera : IAffinity
 
         Graphics.Blit(src, dest);
         return false;
+    }
+
+    // this object outlives every scene, so a destroyed camera's components would keep its whole scene in memory
+    private void RemoveDestroyed()
+    {
+        _injected.RemoveAll(n => n == null);
+
+        foreach (ImageEffectController destroyed in _postProcessingControllers
+                     .Where(n => n.Key == null || n.Value == null)
+                     .Select(n => n.Key)
+                     .ToArray())
+        {
+            _postProcessingControllers.Remove(destroyed);
+        }
     }
 
     private void SafeAddComponent<T>(GameObject gameObject)
