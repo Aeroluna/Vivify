@@ -1,15 +1,17 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using JetBrains.Annotations;
 using SiraUtil.Affinity;
 using SiraUtil.Logging;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using Vivify.Controllers;
 using Vivify.PostProcessing;
 using Zenject;
 
 namespace Vivify.HarmonyPatches;
 
-internal class AddComponentsToCamera : IAffinity
+internal class AddComponentsToCamera : IAffinity, IDisposable
 {
     private readonly SiraLog _log;
     private readonly DiContainer _container;
@@ -23,6 +25,20 @@ internal class AddComponentsToCamera : IAffinity
     {
         _log = log;
         _container = container;
+        SceneManager.sceneUnloaded += OnSceneUnloaded;
+    }
+
+    public void Dispose()
+    {
+        SceneManager.sceneUnloaded -= OnSceneUnloaded;
+    }
+
+    private void OnSceneUnloaded(Scene scene)
+    {
+        _injected.RemoveAll(component => component == null);
+
+        // StopRenderImage repopulates this cache for surviving cameras.
+        _postProcessingControllers.Clear();
     }
 
     [AffinityPostfix]
